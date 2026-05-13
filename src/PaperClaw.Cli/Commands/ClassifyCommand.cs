@@ -1,6 +1,5 @@
 using System.CommandLine;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using PaperClaw.Core.Handlers;
 
 namespace PaperClaw.Cli.Commands;
@@ -19,13 +18,10 @@ internal static class ClassifyCommand
             var verbosity = parseResult.GetValue(CommonOptions.Verbosity);
 
             await using var services = (ServiceProvider)serviceProviderFactory(verbosity);
-            var logger = services.GetRequiredService<ILogger<Program>>();
             var handler = services.GetRequiredService<IClassifyHandler>();
 
-            logger.LogInformation("Classifying documents under {Root}", root);
             var result = await handler.HandleAsync(new ClassifyRequest(root), cancellationToken);
-            logger.LogInformation("Processed {Count} document(s).", result.Processed);
-            return 0;
+            return result.Failed == 0 ? 0 : 1;
         });
 
         return command;

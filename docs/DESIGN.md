@@ -6,11 +6,19 @@ A small CLI document management tool driven by AI. The inbox folder contain new 
 
 ## Features
 
-- Read new PDF files from input folder with the `classify` command
-- Transcript the readed PDF file as "plain text" (using AI)
+- Read new PDF files from input folder with the `classify` command (recursively scans `<root>/inbox` for `*.pdf`)
+- Transcript the readed PDF file as "plain text" (PdfPig, `ContentOrderTextExtractor`)
 - Use AI to classify the document content
 - Move the PDF file to the category folder + `.md` file with the plain text version of the PDF
 - Find the corresponding documents, by using `search` and asking questions to the document management tool
+
+### Pipeline status
+
+- [x] Inbox discovery (`IInboxReader`)
+- [x] PDF → plain text (`IPdfTextExtractor`, PdfPig)
+- [ ] AI classification (`IDocumentClassifier`)
+- [ ] Filing + `.md` write (`IDocumentStore`)
+- [ ] Search (`ISearchHandler`)
 
 ## Design decisions
 

@@ -30,6 +30,7 @@ public sealed class Program
             builder.SetMinimumLevel(verbosity.ToLogLevel());
         });
 
+        services.AddSingleton<IInboxReader, FileSystemInboxReader>();
         services.AddSingleton<IPdfTextExtractor, PdfPigTextExtractor>();
         services.AddSingleton<IDocumentClassifier, AnthropicClassifier>();
         services.AddSingleton<IDocumentStore, FileSystemDocumentStore>();

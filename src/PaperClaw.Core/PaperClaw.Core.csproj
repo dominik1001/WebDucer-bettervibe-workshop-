@@ -3,6 +3,7 @@
   <PropertyGroup>
     <RootNamespace>PaperClaw.Core</RootNamespace>
     <AssemblyName>PaperClaw.Core</AssemblyName>
+    <NoWarn>$(NoWarn);CA1848;CA1873</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
