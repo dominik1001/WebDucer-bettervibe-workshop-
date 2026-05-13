@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using PaperClaw.Core.Domain;
 using PaperClaw.Core.Services;
 
 namespace PaperClaw.Core.Handlers;
@@ -16,6 +17,8 @@ public interface IClassifyHandler
 public sealed class ClassifyHandler(
     IInboxReader inboxReader,
     IPdfTextExtractor textExtractor,
+    IDocumentClassifier classifier,
+    IDocumentStore documentStore,
     ILogger<ClassifyHandler> logger) : IClassifyHandler
 {
     public async Task<ClassifyResult> HandleAsync(ClassifyRequest request, CancellationToken cancellationToken)
@@ -33,6 +36,14 @@ public sealed class ClassifyHandler(
                 logger.LogInformation("Processing {Path}", pdfPath);
                 var text = await textExtractor.ExtractAsync(pdfPath, cancellationToken);
                 logger.LogDebug("Plain text preview ({Chars} chars):\n{Text}", text.Length, Preview(text));
+
+                var knownCategories = await documentStore.ListCategoriesAsync(request.RootPath, cancellationToken);
+                var category = await classifier.ClassifyAsync(text, knownCategories, cancellationToken);
+
+                var document = new Document(pdfPath, DateTimeOffset.UtcNow, category, text);
+                await documentStore.FileAsync(request.RootPath, document, cancellationToken);
+
+                logger.LogInformation("Filed under category {Category}", category.Name);
                 processed++;
             }
             catch (OperationCanceledException)

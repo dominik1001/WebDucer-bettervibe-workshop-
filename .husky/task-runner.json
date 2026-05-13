@@ -2,6 +2,17 @@
    "$schema": "https://alirezanet.github.io/Husky.Net/schema.json",
    "tasks": [
       {
+         "name": "secrets-scan",
+         "group": "pre-commit",
+         "command": "sh",
+         "args": [
+            "-c",
+            "if grep -EIn 'sk-ant-[A-Za-z0-9_-]{20,}' -- ${staged}; then echo 'ERROR: Possible Anthropic API key detected in staged files. Aborting commit.'; exit 1; fi"
+         ],
+         "include": [ "**/*" ],
+         "exclude": [ ".env", ".env.local", "**/*.pdf", "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.dll", "**/*.exe", "**/*.bin" ]
+      },
+      {
          "name": "format-whitespace",
          "group": "pre-commit",
          "command": "dotnet",

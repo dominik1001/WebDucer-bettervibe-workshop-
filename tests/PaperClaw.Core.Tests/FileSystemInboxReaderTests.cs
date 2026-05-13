@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using PaperClaw.Core.Services;
+using PaperClaw.Core.Tests.Support;
 
 namespace PaperClaw.Core.Tests;
 
@@ -46,27 +47,5 @@ public sealed class FileSystemInboxReaderTests
         }
 
         Assert.Empty(found);
-    }
-
-    private sealed class TempDirectory : IDisposable
-    {
-        public TempDirectory()
-        {
-            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "paperclaw-tests-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(Path);
-        }
-
-        public string Path { get; }
-
-        public void Dispose()
-        {
-            try
-            {
-                Directory.Delete(Path, recursive: true);
-            }
-            catch (DirectoryNotFoundException)
-            {
-            }
-        }
     }
 }
