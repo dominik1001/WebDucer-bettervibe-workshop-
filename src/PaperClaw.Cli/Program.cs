@@ -70,6 +70,7 @@ public sealed class Program
         services.AddSingleton<IAnthropicMessageClient, AnthropicMessageClient>();
         services.AddSingleton<IDocumentClassifier, AnthropicClassifier>();
         services.AddSingleton<IDocumentStore, FileSystemDocumentStore>();
+        services.AddSingleton<IEventLog, JsonLinesEventLog>();
         services.AddSingleton<IClassifyHandler, ClassifyHandler>();
         services.AddSingleton<ISearchHandler, SearchHandler>();
 

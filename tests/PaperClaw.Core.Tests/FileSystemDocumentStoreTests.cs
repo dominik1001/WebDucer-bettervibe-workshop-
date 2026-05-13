@@ -48,12 +48,14 @@ public sealed class FileSystemDocumentStoreTests
         var document = new Document(pdfPath, timestamp, category, "Rechnungsbetrag: 123,45 EUR");
 
         var store = new FileSystemDocumentStore(NullLogger<FileSystemDocumentStore>.Instance);
-        await store.FileAsync(temp.Path, document, TestContext.Current.CancellationToken);
+        var result = await store.FileAsync(temp.Path, document, TestContext.Current.CancellationToken);
 
         var targetFolder = Path.Combine(temp.Path, "categories", "stromrechnung");
         var expectedPdf = Path.Combine(targetFolder, "20260513104217_stadtwerke-stromrechnung.pdf");
         var expectedMd = Path.Combine(targetFolder, "20260513104217_stadtwerke-stromrechnung.md");
 
+        Assert.Equal(expectedPdf, result.TargetPdfPath);
+        Assert.Equal(expectedMd, result.TargetMarkdownPath);
         Assert.True(File.Exists(expectedPdf), "PDF should be moved into the category folder");
         Assert.False(File.Exists(pdfPath), "Original PDF should no longer exist in the inbox");
         Assert.True(File.Exists(expectedMd), "Markdown file should be written next to the PDF");

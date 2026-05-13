@@ -18,6 +18,7 @@ A small CLI document management tool driven by AI. The inbox folder contain new 
 - [x] PDF → plain text (`IPdfTextExtractor`, PdfPig)
 - [x] AI classification (`IDocumentClassifier`, Anthropic Haiku via `IAnthropicMessageClient` seam)
 - [x] Filing + `.md` write (`IDocumentStore`, YAML frontmatter + plain text)
+- [x] Event log + duplicate detection (`IEventLog`, JSON Lines at `<root>/events.jsonl`)
 - [ ] Search (`ISearchHandler`)
 
 ## Design decisions
@@ -31,6 +32,7 @@ A small CLI document management tool driven by AI. The inbox folder contain new 
 - **AI Provider**: Anthropic, Model configurable
 - **Architecture**: Commands and Handlers (CQRS)
 - **Logging**: Structured logging with CLI flag configuration for verbosity
+- **Event log**: Append-only JSON Lines ledger at `<root>/events.jsonl` (`IEventLog` → `JsonLinesEventLog`), recording every file operation. Independent of `ILogger` (which stays for human-readable console output). Events are keyed by SHA-256 of the PDF bytes (`file_id`), so the audit trail survives the inbox→category move. Re-importing a PDF whose `file_id` already has a prior `filed` event is detected up front: PaperClaw emits `file_skipped` (`reason: "already_filed"`) and does not re-extract, re-classify, or move the duplicate
 - **Git hooks**: [Husky.Net](https://alirezanet.github.io/Husky.Net/) (installed as a global `dotnet tool`). The `pre-commit` hook runs, in order: a `secrets-scan` regex check (`sk-ant-…` keys), `dotnet format whitespace`/`style` on staged `*.cs` files, then `dotnet build` and `dotnet test` for the solution.
 - **Configuration**: `Microsoft.Extensions.Configuration` + `IOptions<AnthropicOptions>`. `appsettings.json` for non-secret defaults, environment variables for overrides. `DotNetEnv` loads `.env` at startup so local secrets can live outside the repo without changing the config story.
 - **AI Provider**: Anthropic SDK accessed through a thin `IAnthropicMessageClient` seam so tests can substitute a fake. Default model: `claude-haiku-4-5`. Classifier returns exactly one German category; the sanitizer normalises it to a folder-safe slug (umlauts → ae/oe/ue/ss, lowercase, non-alphanumeric → `-`).
@@ -47,7 +49,29 @@ A small CLI document management tool driven by AI. The inbox folder contain new 
       - <category_name>: Category folder (sanitized slug)
         - <timestamp>_<file_name>.pdf: Origin file (timestamp is UTC `yyyyMMddHHmmss`)
         - <timestamp>_<file_name>.md: Plain text version with YAML frontmatter
+    - events.jsonl: Append-only JSON Lines event log (one event per pipeline step, written alongside every `classify` run)
   - *.slnx: Solution file (new format)
+
+### Event log (`events.jsonl`)
+
+Each `classify` run appends one JSON object per line, all sharing the envelope
+`schema_version`, `run_id` (GUID per `HandleAsync` invocation), `timestamp`
+(ISO 8601 UTC) and `event_type`. Property names use `snake_case`. Event types:
+
+| `event_type`      | When                            | Extra fields                                                                                  |
+|-------------------|---------------------------------|------------------------------------------------------------------------------------------------|
+| `run_started`     | At the start of a classify run  | `root_path`                                                                                    |
+| `file_discovered` | Each PDF found in the inbox     | `file_id` (sha256), `source_path`, `size_bytes`                                                |
+| `text_extracted`  | After PdfPig extracts text      | `file_id`, `char_count`, `duration_ms`                                                         |
+| `classified`      | After the AI returns a category | `file_id`, `category`, `category_folder`, `is_new_category`, `duration_ms`                     |
+| `filed`           | After the PDF is moved + .md written | `file_id`, `target_pdf`, `target_md`                                                       |
+| `file_skipped`    | Duplicate import detected       | `file_id`, `source_path`, `reason` (`already_filed`), `existing_target_pdf`                    |
+| `file_failed`     | Any pipeline stage threw        | `file_id` (nullable), `source_path`, `stage` (`discover`/`extract`/`classify`/`file`), `error_type`, `error_message` |
+| `run_completed`   | End of the run (also on cancel) | `processed`, `failed`, `skipped`, `duration_ms`                                                |
+
+The `file_id` is the lowercase hex SHA-256 of the PDF bytes, computed once at
+discovery. It is the stable join key across all events for a logical file
+even after the PDF has been moved and renamed.
 
 ### Markdown frontmatter
 

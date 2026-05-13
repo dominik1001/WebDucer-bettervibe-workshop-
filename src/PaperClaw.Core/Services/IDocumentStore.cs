@@ -5,9 +5,11 @@ using PaperClaw.Core.Domain;
 
 namespace PaperClaw.Core.Services;
 
+public sealed record FilingResult(string TargetPdfPath, string TargetMarkdownPath);
+
 public interface IDocumentStore
 {
-    Task FileAsync(string rootPath, Document document, CancellationToken cancellationToken);
+    Task<FilingResult> FileAsync(string rootPath, Document document, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Category>> ListCategoriesAsync(string rootPath, CancellationToken cancellationToken);
 }
@@ -48,7 +50,7 @@ public sealed class FileSystemDocumentStore : IDocumentStore
         return Task.FromResult<IReadOnlyList<Category>>(categories);
     }
 
-    public async Task FileAsync(string rootPath, Document document, CancellationToken cancellationToken)
+    public async Task<FilingResult> FileAsync(string rootPath, Document document, CancellationToken cancellationToken)
     {
         var targetFolder = Path.Combine(rootPath, CategoriesFolderName, document.Category.FolderPath);
         Directory.CreateDirectory(targetFolder);
@@ -67,6 +69,8 @@ public sealed class FileSystemDocumentStore : IDocumentStore
         var markdown = BuildMarkdown(document, sourceName + extension);
         await File.WriteAllTextAsync(targetMarkdown, markdown, Encoding.UTF8, cancellationToken);
         _logger.LogInformation("Wrote {Target}", targetMarkdown);
+
+        return new FilingResult(targetPdf, targetMarkdown);
     }
 
     private static string BuildMarkdown(Document document, string originalFileName)
