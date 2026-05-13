@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PaperClaw.Cli/PaperClaw.Cli.csproj" />
+    <Project Path="src/PaperClaw.Core/PaperClaw.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PaperClaw.Core.Tests/PaperClaw.Core.Tests.csproj" />
+  </Folder>
+</Solution>
