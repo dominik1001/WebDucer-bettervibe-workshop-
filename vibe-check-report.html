@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Vibe Check — PaperClaw</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --amber: #DA7756;
+    --amber-light: #E8956F;
+    --amber-dim: #C4623E;
+    --bg: #0D0F11;
+    --surface: #1E2227;
+    --elevated: #252A30;
+    --text: #E8E4DF;
+    --stone: #9B9690;
+    --muted: #6B6660;
+    --green: #7EC699;
+    --blue: #6BA3BE;
+    --red: #E06C75;
+    --purple: #B48EAD;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: 'JetBrains Mono', monospace; font-weight: 300; line-height: 1.7; }
+  body { padding: 48px 24px 96px; max-width: 980px; margin: 0 auto; }
+  a { color: var(--amber); }
+  h1, h2, h3 { font-weight: 700; letter-spacing: -1.5px; margin: 0 0 12px; }
+  h1 { font-size: 40px; letter-spacing: -2px; }
+  h2 { font-size: 22px; letter-spacing: -1px; margin-top: 48px; }
+  h3 { font-size: 16px; letter-spacing: 0; font-weight: 600; }
+  .caption { font-size: 10px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .prompt::before { content: "$ "; color: var(--green); }
+
+  header { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: center; padding-bottom: 32px; border-bottom: 1px solid var(--elevated); }
+  header .meta { font-size: 13px; color: var(--stone); }
+  header .meta b { color: var(--text); font-weight: 500; }
+
+  /* score gauge */
+  .gauge { --pct: 52; width: 160px; height: 160px; border-radius: 50%; background: conic-gradient(var(--amber) calc(var(--pct) * 1%), var(--elevated) 0); display: grid; place-items: center; position: relative; animation: spin 1.2s ease-out; }
+  .gauge::before { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: var(--bg); }
+  .gauge .num { position: relative; font-size: 38px; font-weight: 700; letter-spacing: -2px; }
+  .gauge .num small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  @keyframes spin { from { background: conic-gradient(var(--amber) 0%, var(--elevated) 0); } }
+
+  /* tldr */
+  .tldr { background: var(--surface); border-left: 3px solid var(--amber); padding: 24px 28px; margin: 32px 0; border-radius: 4px; }
+  .tldr .row { display: grid; grid-template-columns: 140px 1fr; gap: 16px; padding: 6px 0; font-size: 14px; }
+  .tldr .row .k { color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; align-self: center; }
+  .tldr .row .v { color: var(--text); }
+  .tldr .verdict { color: var(--amber-light); font-weight: 500; font-size: 16px; }
+
+  /* category badges */
+  .categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 24px 0 32px; }
+  .cat { background: var(--surface); padding: 20px; border-radius: 4px; border: 1px solid var(--elevated); }
+  .cat .icon { font-size: 24px; margin-bottom: 8px; }
+  .cat .title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .cat .score { font-size: 11px; color: var(--muted); margin: 4px 0 10px; letter-spacing: 1px; }
+  .cat .badge { display: inline-block; font-size: 10px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 99px; }
+  .cat .badge.earned { background: rgba(218, 119, 86, 0.15); color: var(--amber-light); border: 1px solid var(--amber-dim); }
+  .cat .badge.locked { background: var(--elevated); color: var(--muted); border: 1px solid var(--elevated); }
+
+  /* item cards */
+  .items { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+  details.item { background: var(--surface); border-radius: 4px; border: 1px solid var(--elevated); overflow: hidden; }
+  details.item[data-vibe="bad"] { border-left: 3px solid var(--red); }
+  details.item[data-vibe="warn"] { border-left: 3px solid var(--purple); }
+  details.item[data-vibe="ok"] { border-left: 3px solid var(--blue); }
+  details.item[data-vibe="great"] { border-left: 3px solid var(--green); }
+  details.item[data-vibe="na"] { border-left: 3px solid var(--muted); opacity: 0.7; }
+  summary { padding: 14px 20px; cursor: pointer; list-style: none; display: grid; grid-template-columns: 32px 1fr auto; gap: 16px; align-items: center; font-size: 14px; }
+  summary::-webkit-details-marker { display: none; }
+  summary .n { color: var(--muted); font-size: 11px; font-weight: 500; }
+  summary .name { color: var(--text); font-weight: 400; }
+  summary .vibe { font-size: 11px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; color: var(--stone); }
+  .item .body { padding: 0 20px 20px 68px; font-size: 13px; color: var(--stone); }
+  .item .body .evidence { color: var(--stone); margin-bottom: 12px; }
+  .item .body code, .item .body pre { background: var(--bg); color: var(--text); padding: 2px 6px; border-radius: 3px; font-size: 12px; }
+  .item .body pre { padding: 12px 16px; overflow-x: auto; margin: 8px 0; }
+  .item .body .fix { background: var(--bg); border-left: 2px solid var(--amber); padding: 10px 14px; margin: 8px 0; font-size: 12px; color: var(--text); }
+  .item .body .fix b { color: var(--amber); font-weight: 500; }
+
+  /* bonus */
+  .bonus { margin-top: 32px; padding: 20px 24px; background: var(--surface); border: 1px dashed var(--amber-dim); border-radius: 4px; }
+  .bonus h3 { color: var(--amber); margin-bottom: 12px; }
+  .bonus ul { margin: 0; padding-left: 20px; font-size: 13px; color: var(--stone); }
+  .bonus li { padding: 4px 0; }
+  .bonus li b { color: var(--text); font-weight: 500; }
+
+  /* pioneer sticker */
+  .pioneer { position: fixed; top: 24px; right: 24px; transform: rotate(8deg); background: var(--amber); color: var(--bg); padding: 10px 16px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; box-shadow: 0 4px 20px rgba(218, 119, 86, 0.35); }
+
+  footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--elevated); font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+
+<div class="pioneer">Vibe Pioneer</div>
+
+<header>
+  <div>
+    <div class="caption prompt">bettervibe agentic engineering vibe check</div>
+    <h1>PaperClaw</h1>
+    <div class="meta">
+      <b>C# 14 / .NET 10</b> · dotnet CLI · xUnit v3 (MTP) · Husky.Net · dotnet format · System.CommandLine · PdfPig · Anthropic SDK
+    </div>
+  </div>
+  <div class="gauge">
+    <div class="num">52<small>/100</small></div>
+  </div>
+</header>
+
+<section class="tldr">
+  <div class="row"><div class="k">Verdict</div><div class="v verdict">Works for now. Drink some water before the agent gets ambitious.</div></div>
+  <div class="row"><div class="k">Biggest win</div><div class="v">Logic separated from I/O — seven port interfaces let an agent fake disk and the Anthropic API end-to-end.</div></div>
+  <div class="row"><div class="k">Biggest miss</div><div class="v">No <code>AGENTS.md</code> / <code>CLAUDE.md</code> — agents land cold; <code>docs/DESIGN.md</code> is invisible from the standard entry points.</div></div>
+  <div class="row"><div class="k">Do this now</div><div class="v">Create <code>AGENTS.md</code> at the repo root with stack, the one-shot loop (<code>dotnet build</code> / <code>dotnet test</code> / <code>dotnet run --project src/PaperClaw.Cli -- classify --root ./test-files</code>) and a pointer to <code>docs/DESIGN.md</code>.</div></div>
+  <div class="row"><div class="k">Bonuses</div><div class="v">2 earned 🎁🎁 — Vibe Pioneer</div></div>
+</section>
+
+<h2>Category badges</h2>
+<div class="categories">
+  <div class="cat">
+    <div class="icon">🧱</div>
+    <div class="title">Foundations</div>
+    <div class="score">24 / 30 · 80%</div>
+    <span class="badge earned">🛡️ Type-Safe Citizen</span>
+  </div>
+  <div class="cat">
+    <div class="icon">⚡</div>
+    <div class="title">Feedback Loops</div>
+    <div class="score">33 / 50 · 66%</div>
+    <span class="badge locked">🚦 Loop Closer — locked</span>
+  </div>
+  <div class="cat">
+    <div class="icon">🤖</div>
+    <div class="title">Agent Enablement</div>
+    <div class="score">10 / 40 · 25%</div>
+    <span class="badge locked">🔍 Agent-Ready — locked</span>
+  </div>
+  <div class="cat">
+    <div class="icon">🚨</div>
+    <div class="title">Blast-Radius Safety</div>
+    <div class="score">0 / 10 · 0%</div>
+    <span class="badge locked">🛟 Blast-Radius Aware — locked</span>
+  </div>
+</div>
+
+<h2>Findings</h2>
+<div class="items">
+
+  <details class="item" data-vibe="bad" open>
+    <summary>
+      <span class="n">01</span>
+      <span class="name">AGENTS.md / CLAUDE.md</span>
+      <span class="vibe">💀 Broken</span>
+    </summary>
+    <div class="body">
+      <div class="evidence">Neither <code>AGENTS.md</code> nor <code>CLAUDE.md</code> exists at the repo root. <code>docs/DESIGN.md</code> contains the context but is not on the conventional landing path for agents. <code>.claude/</code> only holds a skill and <code>settings.local.json</code>.</div>
+      <div class="fix"><b>Fix:</b> Create <code>AGENTS.md</code> at repo root: stack (<code>.NET 10 / C# 14</code>), commands (<code>dotnet build</code>, <code>dotnet test</code>, <code>dotnet run --project src/PaperClaw.Cli -- classify --root ./test-files</code>), Husky.Net install (<code>dotnet tool install -g Husky &amp;&amp; husky install</code>), pointer to <code>docs/DESIGN.md</code>.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="ok">
+    <summary>
+      <span class="n">02</span>
+      <span class="name">Strict compiler settings</span>
+      <span class="vibe">👍 Solid</span>
+    </summary>
+    <div class="body">
+      <div class="evidence"><code>Directory.Build.props:6-10</code> sets <code>Nullable=enable</code>, <code>TreatWarningsAsErrors=true</code>, <code>EnforceCodeStyleInBuild=true</code>, <code>AnalysisLevel=latest-recommended</code>. Both <code>.csproj</code> files add <code>NoWarn=CA1848;CA1873</code>. Not pushed to <code>latest-all</code>.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="ok">
+    <summary>
+      <span class="n">03</span>
+      <span class="name">Strict linter / formatter</span>
+      <span class="vibe">👍 Solid</span>
+    </summary>
+    <div class="body">
+      <div class="evidence">10KB <code>.editorconfig</code> mirrored from EF Core. <code>dotnet format whitespace</code> + <code>dotnet format style</code> enforced on staged <code>*.cs</code> via <code>.husky/task-runner.json</code>. No StyleCop, Roslynator, or SonarAnalyzer pinned.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="na">
+    <summary>
+      <span class="n">04</span>
+      <span class="name">Schema validation at boundaries</span>
+      <span class="vibe">➖ N/A</span>
+    </summary>
+    <div class="body">
+      <div class="evidence">CLI tool — no external HTTP / RPC surface. Anthropic SDK supplies the typed boundary; <code>events.jsonl</code> envelope and YAML frontmatter are documented in <code>docs/DESIGN.md:55-89</code>. Reasonable skip.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="great">
+    <summary>
+      <span class="n">05</span>
+      <span class="name">Logic separated from I/O</span>
+      <span class="vibe">🚀 Ship-Ready</span>
+    </summary>
+    <div class="body">
+      <div class="evidence">Seven seams in <code>src/PaperClaw.Core/Services/</code>: <code>IInboxReader</code>, <code>IPdfTextExtractor</code>, <code>IDocumentClassifier</code>, <code>IDocumentStore</code>, <code>IEventLog</code>, <code>IAnthropicMessageClient</code>, plus <code>CategoryNameSanitizer</code> as pure logic. <code>ClassifyHandler</code> takes them all via DI; tests fake every port (see <code>tests/PaperClaw.Core.Tests/Support</code>).</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="warn" open>
+    <summary>
+      <span class="n">06</span>
+      <span class="name">One-command bring-up</span>
+      <span class="vibe">🩹 Patchy</span>
+    </summary>
+    <div class="body">
+      <div class="evidence">No <code>Makefile</code>, <code>Justfile</code>, or <code>Taskfile.yml</code>. <code>docs/DESIGN.md:91-96</code> lists install commands but no unified <code>check</code> verb. An agent has to discover <code>dotnet build</code> + <code>dotnet test</code> + <code>dotnet format --verify-no-changes</code> separately.</div>
+      <div class="fix"><b>Fix:</b> Add a <code>Justfile</code> with <code>check := dotnet format --verify-no-changes && dotnet build && dotnet test</code> and <code>smoke := dotnet run --project src/PaperClaw.Cli -- classify --root ./test-files</code>.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="great">
+    <summary>
+      <span class="n">07</span>
+      <span class="name">Pre-commit feedback loop</span>
+      <span class="vibe">🚀 Ship-Ready</span>
+    </summary>
+    <div class="body">
+      <div class="evidence"><code>.husky/pre-commit</code> dispatches to <code>.husky/task-runner.json</code>, which runs in order: <code>secrets-scan</code> (regex on <code>sk-ant-[A-Za-z0-9_-]{20,}</code>), <code>format-whitespace</code>, <code>format-style</code>, <code>build</code>, <code>test</code>. Hook is real, not just config.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="ok">
+    <summary>
+      <span class="n">08</span>
+      <span class="name">Dead-code guardrail</span>
+      <span class="vibe">👍 Solid</span>
+    </summary>
+    <div class="body">
+      <div class="evidence"><code>TreatWarningsAsErrors</code> + <code>AnalysisLevel=latest-recommended</code> surfaces <code>IDE0051</code> (unused private member) and <code>CA1823</code> (unused field) as build errors. No dedicated tool — <code>dotnet-deadcode</code>, ReSharper inspect, or SonarAnalyzer would catch unreferenced public members.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="great">
+    <summary>
+      <span class="n">09</span>
+      <span class="name">Logs reachable from terminal</span>
+      <span class="vibe">🚀 Ship-Ready</span>
+    </summary>
+    <div class="body">
+      <div class="evidence"><code>src/PaperClaw.Cli/Program.cs:47-55</code> wires <code>AddSimpleConsole</code> → stdout with a verbosity flag. Append-only <code>events.jsonl</code> at <code>&lt;root&gt;/events.jsonl</code> is fully tailable JSONL — an agent can <code>tail -f</code> or grep by <code>file_id</code>.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="warn" open>
+    <summary>
+      <span class="n">10</span>
+      <span class="name">Docs stay in sync with code</span>
+      <span class="vibe">🩹 Patchy</span>
+    </summary>
+    <div class="body">
+      <div class="evidence"><code>docs/DESIGN.md</code> is rich and currently in sync, but nothing flags code-only changes — no pre-commit guard, no CI rule, no instruction in an AGENTS file (which doesn't exist anyway). Drift is one rushed PR away.</div>
+      <div class="fix"><b>Fix:</b> Add a Husky task that fails the commit when <code>src/**/*.cs</code> changed without <code>docs/**/*.md</code>, or document a "touch docs/DESIGN.md" rule in <code>AGENTS.md</code>.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="ok">
+    <summary>
+      <span class="n">11</span>
+      <span class="name">Agent can self-test end-to-end</span>
+      <span class="vibe">👍 Solid</span>
+    </summary>
+    <div class="body">
+      <div class="evidence"><code>dotnet run --project src/PaperClaw.Cli -- classify --root ./test-files</code> works against the bundled <code>test-files/</code> fixtures; stdout + <code>events.jsonl</code> give the agent something to read. Path is discoverable only via <code>docs/DESIGN.md</code> — not from <code>AGENTS.md</code>, the manifest, or a script.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="bad" open>
+    <summary>
+      <span class="n">12</span>
+      <span class="name">Agentic review panel</span>
+      <span class="vibe">💀 Broken</span>
+    </summary>
+    <div class="body">
+      <div class="evidence">No <code>/review</code> slash command, no <code>REVIEW.md</code>, no script that spawns specialist reviewers, no tiering by diff size. The human is the first reviewer of every diff — and there's no ignore list to keep the panel from drowning in theoretical risks.</div>
+      <div class="fix"><b>Fix:</b> Add <code>REVIEW.md</code> (what NOT to flag) plus a <code>review</code> Justfile recipe / claude command that fans out best-practices / C# / security / docs-drift specialists in parallel, tiered by diff size.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="bad" open>
+    <summary>
+      <span class="n">13</span>
+      <span class="name">Friction proportional to blast radius</span>
+      <span class="vibe">💀 Broken</span>
+    </summary>
+    <div class="body">
+      <div class="evidence">No <code>CODEOWNERS</code>, no <code>.github/</code> at all. No danger-zone hook on <code>src/PaperClaw.Core/Configuration/</code>, <code>IAnthropicMessageClient.cs</code>, the <code>events.jsonl</code> schema, or <code>.husky/task-runner.json</code> itself. All diffs treated identically.</div>
+      <div class="fix"><b>Fix:</b> Add a Husky <code>pre-push</code> task that grep-checks staged paths for the danger list and prints a checklist (model-name change → re-run smoke; event-log schema → bump <code>schema_version</code>; secrets-scan task edited → re-test). Provide <code>PAPERCLAW_DANGER_OK=1</code> bypass.</div>
+    </div>
+  </details>
+
+  <details class="item" data-vibe="warn" open>
+    <summary>
+      <span class="n">14</span>
+      <span class="name">Tooling tuned for the agent</span>
+      <span class="vibe">🩹 Patchy</span>
+    </summary>
+    <div class="body">
+      <div class="evidence"><code>.husky/task-runner.json:10</code> secrets-scan exits with <code>ERROR: Possible Anthropic API key detected in staged files. Aborting commit.</code> — no remediation pointer (rotate key? unstage file? use <code>.env</code>?). No <code>.gitleaksignore</code> / accept-list, so a future false positive has no escape hatch. <code>dotnet build/test/format</code> errors are copy-pasteable on their own.</div>
+      <div class="fix"><b>Fix:</b> Append remediation to the failure message: <code>"Move the value into .env (gitignored) and replace the staged reference with the env var name, then `git add -p` again."</code> Add a <code>.gitleaksignore</code>-style accept-list referenced from the same task.</div>
+    </div>
+  </details>
+
+</div>
+
+<section class="bonus">
+  <h3>🎁 Bonus finds</h3>
+  <ul>
+    <li><b>Central NuGet package management via <code>Directory.Packages.props</code></b> — single source of truth for every dependency version. An agent adding a package can't drift versions across <code>PaperClaw.Cli</code>, <code>PaperClaw.Core</code>, and the test project, and review diffs stay readable.</li>
+    <li><b>Append-only <code>events.jsonl</code> ledger keyed by SHA-256 <code>file_id</code></b> (<code>docs/DESIGN.md:55-74</code>, <code>JsonLinesEventLog</code>) — gives the agent a structured, machine-readable audit trail of every pipeline run, surviving the inbox→category move and enabling duplicate detection independent of <code>ILogger</code>.</li>
+  </ul>
+</section>
+
+<footer>
+  bettervibe agentic engineering vibe check · 2026-05-13
+</footer>
+
+</body>
+</html>
