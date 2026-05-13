@@ -8,7 +8,10 @@ namespace PaperClaw.Core.Services;
 
 public interface IAnthropicMessageClient
 {
-    Task<string> SendAsync(string systemPrompt, string userMessage, CancellationToken cancellationToken);
+    Task<string> SendAsync(string systemPrompt, string userMessage, CancellationToken cancellationToken)
+        => SendAsync(systemPrompt, userMessage, maxTokens: null, cancellationToken);
+
+    Task<string> SendAsync(string systemPrompt, string userMessage, int? maxTokens, CancellationToken cancellationToken);
 }
 
 public sealed class AnthropicMessageClient : IAnthropicMessageClient
@@ -27,12 +30,13 @@ public sealed class AnthropicMessageClient : IAnthropicMessageClient
         _logger = logger;
     }
 
-    public async Task<string> SendAsync(string systemPrompt, string userMessage, CancellationToken cancellationToken)
+    public async Task<string> SendAsync(string systemPrompt, string userMessage, int? maxTokens, CancellationToken cancellationToken)
     {
+        var effectiveMaxTokens = maxTokens ?? _options.MaxTokens;
         var parameters = new MessageCreateParams
         {
             Model = _options.Model,
-            MaxTokens = _options.MaxTokens,
+            MaxTokens = effectiveMaxTokens,
             System = systemPrompt,
             Messages = new List<MessageParam>
             {
@@ -45,7 +49,7 @@ public sealed class AnthropicMessageClient : IAnthropicMessageClient
         };
 
         _logger.LogDebug("Sending Anthropic request: model={Model}, maxTokens={MaxTokens}, userChars={Chars}",
-            _options.Model, _options.MaxTokens, userMessage.Length);
+            _options.Model, effectiveMaxTokens, userMessage.Length);
 
         var response = await _client.Messages.Create(parameters, cancellationToken);
 

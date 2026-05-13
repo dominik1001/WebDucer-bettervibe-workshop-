@@ -10,7 +10,7 @@ A small CLI document management tool driven by AI. The inbox folder contain new 
 - Transcript the readed PDF file as "plain text" (PdfPig, `ContentOrderTextExtractor`)
 - Use AI to classify the document content
 - Move the PDF file to the category folder + `.md` file with the plain text version of the PDF
-- Find the corresponding documents, by using `search` and asking questions to the document management tool
+- Find the corresponding documents, by using `search` and asking questions to the document management tool (`paperclaw search "<question>" [--category <slug>] [--limit <n>] [--json]`). Search loads every filed `.md` transcript under `<root>/categories/`, sends the corpus + question to Claude, and returns a synthesised answer plus citations (`{path, excerpt}` per hit)
 
 ### Pipeline status
 
@@ -19,7 +19,7 @@ A small CLI document management tool driven by AI. The inbox folder contain new 
 - [x] AI classification (`IDocumentClassifier`, Anthropic Haiku via `IAnthropicMessageClient` seam)
 - [x] Filing + `.md` write (`IDocumentStore`, YAML frontmatter + plain text)
 - [x] Event log + duplicate detection (`IEventLog`, JSON Lines at `<root>/events.jsonl`)
-- [ ] Search (`ISearchHandler`)
+- [x] Search (`ISearchHandler`, LLM over `<root>/categories/**/*.md` transcripts; returns synthesised answer + path/excerpt citations)
 
 ## Design decisions
 
@@ -49,14 +49,15 @@ A small CLI document management tool driven by AI. The inbox folder contain new 
       - <category_name>: Category folder (sanitized slug)
         - <timestamp>_<file_name>.pdf: Origin file (timestamp is UTC `yyyyMMddHHmmss`)
         - <timestamp>_<file_name>.md: Plain text version with YAML frontmatter
-    - events.jsonl: Append-only JSON Lines event log (one event per pipeline step, written alongside every `classify` run)
+    - events.jsonl: Append-only JSON Lines event log (one event per pipeline step, written by every `classify` and `search` run)
   - *.slnx: Solution file (new format)
 
 ### Event log (`events.jsonl`)
 
-Each `classify` run appends one JSON object per line, all sharing the envelope
-`schema_version`, `run_id` (GUID per `HandleAsync` invocation), `timestamp`
-(ISO 8601 UTC) and `event_type`. Property names use `snake_case`. Event types:
+Each `classify` or `search` run appends one JSON object per line, all sharing
+the envelope `schema_version`, `run_id` (GUID per `HandleAsync` invocation),
+`timestamp` (ISO 8601 UTC) and `event_type`. Property names use `snake_case`.
+Event types:
 
 | `event_type`      | When                            | Extra fields                                                                                  |
 |-------------------|---------------------------------|------------------------------------------------------------------------------------------------|
@@ -68,6 +69,8 @@ Each `classify` run appends one JSON object per line, all sharing the envelope
 | `file_skipped`    | Duplicate import detected       | `file_id`, `source_path`, `reason` (`already_filed`), `existing_target_pdf`                    |
 | `file_failed`     | Any pipeline stage threw        | `file_id` (nullable), `source_path`, `stage` (`discover`/`extract`/`classify`/`file`), `error_type`, `error_message` |
 | `run_completed`   | End of the run (also on cancel) | `processed`, `failed`, `skipped`, `duration_ms`                                                |
+| `search_started`  | At the start of a search run    | `root_path`, `query`, `limit`, `category_folder` (nullable)                                    |
+| `search_completed`| End of a search run (also on cancel / error) | `corpus_size`, `hit_count`, `was_truncated`, `duration_ms`                        |
 
 The `file_id` is the lowercase hex SHA-256 of the PDF bytes, computed once at
 discovery. It is the stable join key across all events for a logical file

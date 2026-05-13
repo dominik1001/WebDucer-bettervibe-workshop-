@@ -13,6 +13,8 @@ namespace PaperClaw.Core.Services;
 [JsonDerivedType(typeof(FileSkippedEvent), "file_skipped")]
 [JsonDerivedType(typeof(FileFailedEvent), "file_failed")]
 [JsonDerivedType(typeof(RunCompletedEvent), "run_completed")]
+[JsonDerivedType(typeof(SearchStartedEvent), "search_started")]
+[JsonDerivedType(typeof(SearchCompletedEvent), "search_completed")]
 public abstract record EventRecord
 {
     public int SchemaVersion { get; init; } = 1;
@@ -98,6 +100,28 @@ public sealed record RunCompletedEvent : EventRecord
     public required int Failed { get; init; }
 
     public required int Skipped { get; init; }
+
+    public required long DurationMs { get; init; }
+}
+
+public sealed record SearchStartedEvent : EventRecord
+{
+    public required string RootPath { get; init; }
+
+    public required string Query { get; init; }
+
+    public required int Limit { get; init; }
+
+    public string? CategoryFolder { get; init; }
+}
+
+public sealed record SearchCompletedEvent : EventRecord
+{
+    public required int CorpusSize { get; init; }
+
+    public required int HitCount { get; init; }
+
+    public required bool WasTruncated { get; init; }
 
     public required long DurationMs { get; init; }
 }

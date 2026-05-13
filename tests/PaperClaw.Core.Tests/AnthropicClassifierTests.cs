@@ -112,10 +112,13 @@ public sealed class AnthropicClassifierTests
         public string? LastSystemPrompt { get; private set; }
         public string? LastUserMessage { get; private set; }
 
-        public Task<string> SendAsync(string systemPrompt, string userMessage, CancellationToken cancellationToken)
+        public int? LastMaxTokens { get; private set; }
+
+        public Task<string> SendAsync(string systemPrompt, string userMessage, int? maxTokens, CancellationToken cancellationToken)
         {
             LastSystemPrompt = systemPrompt;
             LastUserMessage = userMessage;
+            LastMaxTokens = maxTokens;
             return Task.FromResult(response);
         }
     }

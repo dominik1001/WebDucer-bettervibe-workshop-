@@ -1,41 +1,39 @@
 ---
 name: paperclaw-search
-description: Search the user's classified PaperClaw document collection by asking a natural-language question. Use when the user asks things like "which document mentions X", "find the bill about Y", "what's the file from <vendor> about <topic>", "look up the letter from <sender>", or any other question that should be answered from previously-filed PDFs under `document-management/categories/`. Returns ranked hits with excerpts and can open the underlying markdown transcript for follow-up.
+description: Search the user's classified PaperClaw document collection by asking a natural-language question. Use when the user asks things like "which document mentions X", "find the bill about Y", "what's the file from <vendor> about <topic>", "look up the letter from <sender>", or any other question that should be answered from previously-filed PDFs under `document-management/categories/`. Returns a synthesised answer plus ranked citations (path + excerpt) and can open the underlying markdown transcript for follow-up.
 allowed-tools: Bash, Read, Glob
 ---
 
 # PaperClaw — Search
 
-Wraps the `paperclaw search` CLI verb so the user can ask natural-language questions about their already-classified document collection.
+Wraps the `paperclaw search` CLI verb so the user can ask natural-language questions about their already-classified document collection. The handler sends every filed `.md` transcript (optionally narrowed by category) together with the user's question to Claude, then returns:
 
-## Current status
+- `answer`: a short synthesised answer in German based only on the corpus.
+- `hits[]`: up to `--limit` citations, each `{ document_path, excerpt }`.
 
-The `search` verb is not implemented yet — invoking it throws `NotImplementedException` (see `src/PaperClaw.Core/Handlers/SearchHandler.cs`). Until that handler ships:
+## How to run it
 
-- Warn the user up-front that CLI search is unavailable.
-- Offer the **fallback**: grep the `.md` transcripts directly under `<root>/categories/`. Use `Glob` to locate them and `Bash` with `grep -inR --include='*.md' "<keyword>" <root>/categories` for a keyword search. Then `Read` the matching transcripts to answer the question.
-- Do not pretend a fallback grep is the same as the CLI's planned semantic search — be explicit that it's a keyword scan.
-
-Once the handler is implemented, remove this section and use the CLI path below.
-
-## How to run it (once the verb is implemented)
-
-1. **Resolve the document-management root.** Default to `./document-management` unless the user specifies otherwise. If `<root>/categories/` does not exist or is empty, stop and tell the user there are no classified documents yet (suggest running classify first).
+1. **Resolve the document-management root.** Default to `./document-management` unless the user specifies otherwise. If `<root>/categories/` does not exist or is empty, the CLI will return an answer telling the user to run classify first — surface that message verbatim and stop.
 
 2. **Form the query.** Use the user's question verbatim where possible. Quote it for the shell so umlauts / punctuation survive. Do not pre-translate or rephrase German queries — the classifier and underlying corpus are German.
 
-3. **Verify the API key.** Search calls Anthropic too, so the same `ANTHROPIC_API_KEY` requirement from the classify skill applies. If missing, stop with a clear message; do not prompt for the key value.
+3. **Pick flags.**
+   - `--category <slug>` if the user named a specific category in their question (use the folder slug as it appears in `categories/`).
+   - `--limit <n>` (default 5, max 50) to bound the number of citations.
+   - `--json` when you need machine-readable output (recommended for skill use — it suppresses log lines so the stream is parseable).
 
-4. **Run the search** from the repo root:
+4. **Verify the API key.** Search calls Anthropic, so the same `ANTHROPIC_API_KEY` requirement from the classify skill applies. If missing, stop with a clear message; do not prompt for the key value.
+
+5. **Run the search** from the repo root:
    ```bash
-   dotnet run --project src/PaperClaw.Cli -- search "<query>" --root <root>
+   dotnet run --project src/PaperClaw.Cli -- search "<query>" --root <root> --json
    ```
-   Use `--verbosity quiet` so log lines don't drown out the hits unless the user wants diagnostics.
+   Parse stdout as JSON: `{ "answer": "...", "hits": [{ "document_path": "...", "excerpt": "..." }] }`.
 
-5. **Present hits to the user.** The CLI prints one hit per block as `<path>\n  <excerpt>`. Re-format as a short markdown list:
-   - Use the `file_path:line` pattern where a line number is meaningful so the user can click through.
-   - Trim excerpts to a sentence or two.
-   - If there are zero hits, say so plainly and suggest rephrasing.
+6. **Present the result.**
+   - Show the `answer` paragraph verbatim — it's the user-facing reply.
+   - Render the citations as a markdown list of `document_path` paths followed by their excerpt. Line numbers are not meaningful in `.md` transcripts; do not append `:line` suffixes.
+   - If `hits` is empty, say so plainly and suggest rephrasing or removing `--category`.
 
 ## Follow-up reads
 
@@ -48,9 +46,11 @@ When the user asks a follow-up about a specific hit ("what does the second one s
 ## Failure handling
 
 - Non-zero exit: surface the CLI's stderr and stop.
-- Empty `categories/`: tell the user the corpus is empty and recommend running the classify skill first.
+- Empty corpus answer: forward the CLI's message ("Bitte zuerst `paperclaw classify` ausführen.") and suggest running the classify skill.
+- The CLI may return an answer with `hits: []` when nothing in the corpus matches — that's a valid outcome, not an error.
 
 ## Things not to do
 
 - Do not move, rename, or delete files in `categories/`. Search is read-only.
 - Do not edit the markdown transcripts. They are the canonical text representation of the filed PDFs.
+- Do not fabricate citations: only the paths the CLI returned are valid; if you need more context, `Read` the transcript.
