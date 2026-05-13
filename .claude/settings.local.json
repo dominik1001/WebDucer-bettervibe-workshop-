@@ -1,7 +1,13 @@
 {
   "permissions": {
     "allow": [
-      "mcp__microsoft-learn__microsoft_docs_search"
+      "mcp__microsoft-learn__microsoft_docs_search",
+      "Bash(rtk ls *)",
+      "Bash(rtk find *)",
+      "Bash(rtk read *)",
+      "Bash(rtk grep *)",
+      "Bash(dotnet --version)",
+      "Bash(rtk dotnet *)"
     ]
   }
 }

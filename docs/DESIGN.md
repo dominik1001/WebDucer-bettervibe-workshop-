@@ -23,7 +23,7 @@ A small CLI document management tool driven by AI. The inbox folder contain new 
 - **AI Provider**: Anthropic, Model configurable
 - **Architecture**: Commands and Handlers (CQRS)
 - **Logging**: Structured logging with CLI flag configuration for verbosity
-- 
+- **Git hooks**: [Husky.Net](https://alirezanet.github.io/Husky.Net/) (installed as a global `dotnet tool`). The `pre-commit` hook runs `dotnet format whitespace`/`style` on staged `*.cs` files, then `dotnet build` and `dotnet test` for the solution.
 
 ## Folder structure
 
@@ -38,6 +38,13 @@ A small CLI document management tool driven by AI. The inbox folder contain new 
         - <timestamp>_<file_name>.pdf: Origin file
         - <timestamp>_<file_name>.md: Origin file
   - *.slnx: Solution file (new format)
+
+## Contributor setup
+
+```bash
+dotnet tool install -g Husky   # one-time, machine-wide
+husky install                  # one-time per clone, wires .husky/ as core.hooksPath
+```
 
 ## Security
 

@@ -1,0 +1,31 @@
+{
+   "$schema": "https://alirezanet.github.io/Husky.Net/schema.json",
+   "tasks": [
+      {
+         "name": "format-whitespace",
+         "group": "pre-commit",
+         "command": "dotnet",
+         "args": [ "format", "whitespace", "PaperClaw.slnx", "--include", "${staged}" ],
+         "include": [ "**/*.cs" ]
+      },
+      {
+         "name": "format-style",
+         "group": "pre-commit",
+         "command": "dotnet",
+         "args": [ "format", "style", "PaperClaw.slnx", "--include", "${staged}" ],
+         "include": [ "**/*.cs" ]
+      },
+      {
+         "name": "build",
+         "group": "pre-commit",
+         "command": "dotnet",
+         "args": [ "build", "PaperClaw.slnx", "--nologo", "--verbosity", "quiet" ]
+      },
+      {
+         "name": "test",
+         "group": "pre-commit",
+         "command": "dotnet",
+         "args": [ "test", "PaperClaw.slnx", "--no-build", "--nologo", "--verbosity", "quiet" ]
+      }
+   ]
+}
